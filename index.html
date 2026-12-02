@@ -1112,9 +1112,11 @@
   // ao voltar para o app depois de um tempo, atualiza de novo
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(false, true); });
   window.addEventListener('online', () => atualizar(false, true));
+  // com o app aberto, confere sozinho a cada 5 min (só baixa se a base mudou), para quem esquecer de atualizar
+  setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '23';
+  const APP_VERSAO = '24';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
