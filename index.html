@@ -136,6 +136,12 @@
   .status b { color:var(--verde); }
   .atualizar { width:auto; flex:none; font-size:14px; padding:10px 12px; background:var(--lima); color:var(--verde); font-weight:700; }
 </style>
+<style id="fjkMaiusc">/* tudo do app em LETRA MAIÚSCULA, com letras um pouco menores (proporção) */
+body,body *{text-transform:uppercase!important}::placeholder{text-transform:uppercase}
+html{font-size:14.5px}body{font-size:15px!important}
+.topoTxt .sub,.topo .sub{font-size:.68rem!important;letter-spacing:0!important}.fLbl{font-size:.6rem!important;letter-spacing:0!important;word-break:normal!important;overflow-wrap:normal!important}.gBtV,.gBtC{font-size:.72rem!important;padding-left:6px!important;padding-right:6px!important;white-space:normal!important}
+</style>
+<script>/* tudo que se digita fica em LETRA MAIÚSCULA */document.addEventListener('input',function(e){var t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;var v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;var s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);</script>
 </head>
 <body>
 <header class="topo"><div class="topoLinha"><a id="btnMenuFJK" href="/menu/" hidden aria-label="Menu FJK" style="flex:none;text-decoration:none;color:#2f6b2c;padding:2px"><span style="display:flex;width:34px;height:34px;align-items:center;justify-content:center;border:2px solid currentColor;border-radius:9px;background:rgba(47,107,44,.08);font-size:1.3rem;font-weight:900;line-height:1">←</span></a>
@@ -1225,7 +1231,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '30';
+  const APP_VERSAO = '31';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
