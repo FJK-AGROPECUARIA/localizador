@@ -61,7 +61,12 @@
   .ap-ok:disabled { opacity:.45; }
   .ap-erro { color:#c62828; font-size:13px; font-weight:700; margin-top:8px; min-height:16px; }
   .hist-ap { padding:6px 14px; font-size:13px; color:var(--cinza); border-bottom:1px solid var(--borda); }
-  .ap-item { display:block; width:100%; text-align:left; border:1.5px solid var(--borda); background:#fff; border-radius:10px; padding:10px 12px; margin:6px 0; font-size:15px; }
+  .ap-item { border:1.5px solid var(--borda); background:#fff; border-radius:10px; padding:8px 12px; margin:6px 0; font-size:15px; }
+  .ap-nome { display:block; width:100%; text-align:left; border:0; background:none; padding:2px 0; font-size:15px; color:inherit; }
+  .ap-nome u { color:var(--verde); font-weight:800; font-size:13px; }
+  .ap-perm { display:flex; align-items:center; gap:6px; margin-top:6px; font-size:13px; color:var(--cinza); }
+  .ap-perm button { border:1.5px solid var(--borda); background:#fff; border-radius:8px; padding:5px 10px; font-size:13px; font-weight:700; color:#333; }
+  .ap-perm button.on { background:var(--verde); border-color:var(--verde); color:#fff; }
   .ap-item span, .ap-item i { color:var(--cinza); font-size:13px; }
   .hist-ap button { border:0; background:none; color:var(--verde); font-weight:800; font-size:13px; text-decoration:underline; padding:0 0 0 4px; }
   .hist-lin.pend { color:var(--cinza); font-style:italic; }
@@ -1105,12 +1110,20 @@
   function aparLista() {
     if (document.getElementById('apFundo')) return;
     const f = document.createElement('div'); f.id = 'apFundo'; f.className = 'ap-fundo';
-    f.innerHTML = '<div class="ap-caixa" role="dialog"><h2>Aparelhos</h2><p>Toque no aparelho para alterar o nome ou o tipo.</p><div id="apLst"><div class="msg">Buscando…</div></div><button type="button" class="ap-ok" id="apCanc" style="background:#fff;color:#333;border:1.5px solid var(--borda);margin-top:10px">Fechar</button></div>';
+    f.innerHTML = '<div class="ap-caixa" role="dialog"><h2>Aparelhos</h2><p>Toque no nome para alterar o nome ou o tipo e escolha se o aparelho vê no histórico só as próprias consultas ou as de todos.</p><div id="apLst"><div class="msg">Buscando…</div></div><button type="button" class="ap-ok" id="apCanc" style="background:#fff;color:#333;border:1.5px solid var(--borda);margin-top:10px">Fechar</button></div>';
     document.body.appendChild(f); f.querySelector('#apCanc').onclick = () => f.remove();
     api({ acao: 'aparelhos', id: aparId() }).then(t => { const r = JSON.parse(t); if (!r.ok) throw new Error(r.erro || 'erro'); apAdmin = !!r.admin;
       const L = Object.keys(r.ap || {}).map(k => Object.assign({ id: k }, r.ap[k])).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
-      const box = f.querySelector('#apLst'); box.innerHTML = L.length ? L.map(x => '<button type="button" class="ap-item" data-id="' + esc(x.id) + '"><b>' + esc(x.nome) + '</b> <span>(' + esc(x.tipo || '-') + ')</span>' + (x.id === aparId() ? ' <i>· este aparelho</i>' : '') + (x.admin ? ' <i>· administrador</i>' : '') + '</button>').join('') : '<div class="msg">Nenhum aparelho cadastrado.</div>';
-      box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.id); f.remove(); aparPedir(true, x); });
+      const box = f.querySelector('#apLst');
+      const desenha = () => { box.innerHTML = L.length ? L.map(x => '<div class="ap-item"><button type="button" class="ap-nome" data-id="' + esc(x.id) + '"><b>' + esc(x.nome) + '</b> <span>(' + esc(x.tipo || '-') + ')</span>' + (x.id === aparId() ? ' <i>· este aparelho</i>' : '') + (x.admin ? ' <i>· administrador</i>' : '') + ' <u>alterar</u></button>'
+          + (x.admin ? '<div class="ap-perm">Histórico: vê de todos</div>' : '<div class="ap-perm">Histórico: <button type="button" data-p="0" data-pid="' + esc(x.id) + '"' + (x.todos ? '' : ' class="on"') + '>Só os próprios</button><button type="button" data-p="1" data-pid="' + esc(x.id) + '"' + (x.todos ? ' class="on"' : '') + '>Todos</button></div>') + '</div>').join('') : '<div class="msg">Nenhum aparelho cadastrado.</div>';
+        box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.id); f.remove(); aparPedir(true, x); });
+        box.querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.pid), on = b.dataset.p === '1'; if (!!x.todos === on) return;
+          box.querySelectorAll('[data-pid]').forEach(y => y.disabled = true);
+          api({ acao: 'vertodos', id: x.id, editor: aparId(), on: on ? '1' : '0' }).then(t => { const r = JSON.parse(t); if (!r.ok) throw new Error(r.erro || 'erro'); x.todos = on; desenha(); })
+            .catch(e => { desenha(); box.insertAdjacentHTML('afterbegin', '<div class="msg erro">Não foi possível salvar. ' + esc(e.message || e) + '</div>'); }); });
+      };
+      desenha();
     }).catch(e => { f.querySelector('#apLst').innerHTML = '<div class="msg erro">Não foi possível buscar os aparelhos. ' + esc(e.message || e) + '</div>'; });
   }
   function aparPedir(trocar, outro) {
@@ -1159,13 +1172,13 @@
     try { const i = (idxBrinco && idxBrinco[chaveBrinco(b)] || [])[0]; return i == null ? '' : String(base.linhas[i][3] || ''); } catch (e) { return ''; }
   }
   const CAB_HIST = '<div class="hist-lin hist-cab"><span>Data/hora</span><span>Brinco</span><span>Sexo</span><span>Área</span><span></span></div>';
-  let apNomes = {};
+  let apNomes = {}, apVerTudo = false;
   function linhaHist(x) {
     if (x[5] && apNomes[x[5]]) { x = x.slice(); x[4] = apNomes[x[5]]; }
     const d = new Date(+x[0]), achou = x.length < 4 || +x[3] === 1;
     return '<div class="hist-lin' + (x.pend ? ' pend' : '') + '"><span class="q">' + dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2)
       + ' ' + dois(d.getHours()) + ':' + dois(d.getMinutes()) + '</span><b>' + esc(x[1]) + '</b><span class="sx">' + (achou ? esc(sexoDe(x[1])) : '') + '</span><span class="ar">' + (achou ? esc(x[2] || '') : 'não achou')
-      + '</span>' + (achou ? '<span class="v">✓</span>' : '<span class="x">✕</span>') + (apAdmin && x[4] ? '<span class="quem">👤 ' + esc(x[4]) + '</span>' : '') + '</div>';
+      + '</span>' + (achou ? '<span class="v">✓</span>' : '<span class="x">✕</span>') + ((apAdmin || apVerTudo) && x[4] ? '<span class="quem">👤 ' + esc(x[4]) + '</span>' : '') + '</div>';
   }
   function juntarHist(servidor) {   // pendentes deste celular + todos do servidor, sempre do mais novo para o mais antigo
     const vistos = new Set(), L = [];
@@ -1185,7 +1198,7 @@
     enviarConsultas();
     api({ acao: 'historico', id: aparId() }).then(txt => {
       const r = JSON.parse(txt); if (!r.ok) throw new Error(r.erro || 'erro');
-      apAdmin = !!r.admin; apNomes = r.ap || {};
+      apAdmin = !!r.admin; apVerTudo = !!r.todos; apNomes = r.ap || {};
       const its = juntarHist(r.itens || []);
       lista.innerHTML = apH + (its.length ? CAB_HIST + its.map(linhaHist).join('') : '<div class="msg">Nenhuma consulta ainda.</div>');
       liga();
@@ -1206,7 +1219,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '27';
+  const APP_VERSAO = '28';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
