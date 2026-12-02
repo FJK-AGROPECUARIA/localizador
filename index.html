@@ -310,11 +310,17 @@
   const fmtIdade = m => { if (m === '' || m == null) return '-'; m = Number(m); const a = Math.floor(m / 12), r = m % 12; return [a ? a + (a === 1 ? ' ano' : ' anos') : '', r ? r + (r === 1 ? ' mês' : ' meses') : ''].filter(Boolean).join(' e ') || '0 meses'; };
   const ou = v => (v === '' || v == null) ? '-' : v;
 
+  /* hoje: "08:20"; ontem: "ontem às 08:20"; antes: "30/11 às 08:20" */
+  function quandoAte(iso) {
+    const d = new Date(iso), p = n => String(n).padStart(2, '0'), h = p(d.getHours()) + ':' + p(d.getMinutes());
+    const dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), dif = Math.round((dia(new Date()) - dia(d)) / 86400000);
+    return dif <= 0 ? h : dif === 1 ? 'ontem às ' + h : p(d.getDate()) + '/' + p(d.getMonth() + 1) + (d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : '') + ' às ' + h;
+  }
   function mostrarStatus(msg, erro) {
     const st = $('status');
     if (msg) { st.innerHTML = msg; st.className = 'status' + (erro ? ' erro' : ''); return; }
     if (!base) { st.innerHTML = 'Nenhum dado salvo no celular. Toque em <b>Atualizar dados</b> com internet.'; st.className = 'status erro'; return; }
-    st.innerHTML = 'Dados de <b>' + fmtData(base.gerado) + '</b>' + (ultConf ? ' · conferido às ' + fmtData(new Date(ultConf).toISOString()).split(' às ')[1] : '')
+    st.innerHTML = 'Atualizado até <b>' + quandoAte(base.gerado) + '</b>'
       + (base.aviso ? '<br><small>Não foi possível buscar os dados novos agora; tente de novo em alguns minutos.</small>' : '')
       + (base.falhas && base.falhas.length ? '<br><small>Sem dados de: ' + esc(base.falhas.join(', ')) + '</small>' : '');
     st.className = 'status';
@@ -1219,7 +1225,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '28';
+  const APP_VERSAO = '29';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
