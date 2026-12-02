@@ -47,6 +47,21 @@
   .hist-lin .ar { color:var(--cinza); overflow-wrap:anywhere; }
   .hist-lin .x { color:#c62828; font-weight:900; font-size:16px; text-align:center; }
   .hist-lin .v { color:#2e7d32; font-weight:900; text-align:center; }
+  .hist-lin .quem { grid-column:1 / -1; color:var(--cinza); font-size:12px; margin-top:-4px; }
+  .ap-fundo { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .ap-caixa { background:#fff; border-radius:14px; width:100%; max-width:420px; padding:18px 16px; }
+  .ap-caixa h2 { margin:0 0 4px; color:var(--verde); font-size:20px; }
+  .ap-caixa p { margin:0 0 12px; color:var(--cinza); font-size:14px; }
+  .ap-caixa label { display:block; font-weight:800; font-size:13px; color:var(--verde); margin:10px 0 4px; text-transform:uppercase; }
+  .ap-caixa input { width:100%; box-sizing:border-box; font-size:17px; padding:11px 12px; border:1.5px solid var(--borda); border-radius:10px; }
+  .ap-tipos { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .ap-tipos button { padding:12px 4px; border-radius:10px; border:1.5px solid var(--borda); background:#fff; font-size:15px; font-weight:700; color:#333; }
+  .ap-tipos button.on { background:var(--verde); border-color:var(--verde); color:#fff; }
+  .ap-ok { margin-top:16px; width:100%; padding:14px; border:0; border-radius:12px; background:var(--verde); color:#fff; font-size:17px; font-weight:800; }
+  .ap-ok:disabled { opacity:.45; }
+  .ap-erro { color:#c62828; font-size:13px; font-weight:700; margin-top:8px; min-height:16px; }
+  .hist-ap { padding:6px 14px; font-size:13px; color:var(--cinza); border-bottom:1px solid var(--borda); }
+  .hist-ap button { border:0; background:none; color:var(--verde); font-weight:800; font-size:13px; text-decoration:underline; padding:0 0 0 4px; }
   .hist-lin.pend { color:var(--cinza); font-style:italic; }
   .card { background:#fff; border:1px solid var(--borda); border-radius:12px; margin-top:16px; overflow:hidden; }
   .faz { background:var(--verde2); color:var(--verde); border-left:5px solid var(--lima); font-weight:700; font-size:18px; padding:12px 14px; }
@@ -1053,12 +1068,31 @@
 
   // ao abrir: carrega o que está salvo e, se tiver internet, atualiza sozinho
   /* ---------- histórico de consultas (de todos os celulares): data, hora e brinco ---------- */
+  /* aparelho: nome e tipo (celular, tablet ou computador), pedidos na primeira vez e obrigatórios; vão junto em cada consulta */
+  const AP_K = 'locAparelho';
+  function aparLer() { try { const a = JSON.parse(localStorage.getItem(AP_K) || 'null'); return a && a.nome && a.tipo ? a : null; } catch (e) { return null; } }
+  function aparTxt() { const a = aparLer(); return a ? a.nome + ' (' + a.tipo + ')' : ''; }
+  function aparPedir(trocar) {
+    if (document.getElementById('apFundo')) return; const a0 = aparLer() || {}; let tipo = a0.tipo || '';
+    const f = document.createElement('div'); f.id = 'apFundo'; f.className = 'ap-fundo';
+    f.innerHTML = '<div class="ap-caixa" role="dialog"><h2>' + (trocar ? 'Alterar aparelho' : 'Identificação do aparelho') + '</h2><p>Informe o nome de quem usa este aparelho e o tipo dele. Aparece no histórico de consultas.</p>'
+      + '<label for="apNome">Nome</label><input id="apNome" autocomplete="off" maxlength="40" placeholder="Ex.: João" value="' + esc(a0.nome || '') + '">'
+      + '<label>Tipo do aparelho</label><div class="ap-tipos">' + ['Celular', 'Tablet', 'Computador'].map(t => '<button type="button" data-t="' + t + '"' + (t === tipo ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div>'
+      + '<div class="ap-erro" id="apErro"></div><button type="button" class="ap-ok" id="apOk">Salvar</button>' + (trocar ? '<button type="button" class="ap-ok" id="apCanc" style="background:#fff;color:#333;border:1.5px solid var(--borda);margin-top:8px">Cancelar</button>' : '') + '</div>';
+    document.body.appendChild(f);
+    f.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipo = b.dataset.t; f.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
+    if (trocar) f.querySelector('#apCanc').onclick = () => f.remove();
+    f.querySelector('#apOk').onclick = () => { const nome = f.querySelector('#apNome').value.trim().replace(/\s+/g, ' ');
+      if (!nome) { f.querySelector('#apErro').textContent = 'Informe o nome.'; return; } if (!tipo) { f.querySelector('#apErro').textContent = 'Escolha o tipo do aparelho.'; return; }
+      try { localStorage.setItem(AP_K, JSON.stringify({ nome, tipo })); } catch (e) {} f.remove(); if (trocar && !$('histFundo').classList.contains('oculto')) abrirHist(); };
+  }
+  if (!aparLer()) setTimeout(() => aparPedir(false), 300);
   const HIST_K = 'locConsultasPend';
   function pendentes() { try { return JSON.parse(localStorage.getItem(HIST_K) || '[]'); } catch (e) { return []; } }
   function registrar(b, area, ok) {
     b = String(b || '').trim(); if (!b || b === '-') return;
     area = String(area || '').trim(); if (area === '-') area = '';
-    const L = pendentes(); L.push([Date.now(), b, area, ok ? 1 : 0]);
+    const L = pendentes(); L.push([Date.now(), b, area, ok ? 1 : 0, aparTxt()]);
     try { localStorage.setItem(HIST_K, JSON.stringify(L.slice(-500))); } catch (e) {}
     setTimeout(enviarConsultas, 300);
   }
@@ -1080,7 +1114,7 @@
     const d = new Date(+x[0]), achou = x.length < 4 || +x[3] === 1;
     return '<div class="hist-lin' + (x.pend ? ' pend' : '') + '"><span class="q">' + dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2)
       + ' ' + dois(d.getHours()) + ':' + dois(d.getMinutes()) + '</span><b>' + esc(x[1]) + '</b><span class="sx">' + (achou ? esc(sexoDe(x[1])) : '') + '</span><span class="ar">' + (achou ? esc(x[2] || '') : 'não achou')
-      + '</span>' + (achou ? '<span class="v">✓</span>' : '<span class="x">✕</span>') + '</div>';
+      + '</span>' + (achou ? '<span class="v">✓</span>' : '<span class="x">✕</span>') + (x[4] ? '<span class="quem">👤 ' + esc(x[4]) + '</span>' : '') + '</div>';
   }
   function juntarHist(servidor) {   // pendentes deste celular + todos do servidor, sempre do mais novo para o mais antigo
     const vistos = new Set(), L = [];
@@ -1091,14 +1125,17 @@
   }
   function abrirHist() {
     $('histFundo').classList.remove('oculto');
-    const lista = $('histLista'), topoPend = CAB_HIST + juntarHist([]).map(linhaHist).join('');
+    const lista = $('histLista'), apH = '<div class="hist-ap">Este aparelho: <b>' + esc(aparTxt() || 'não identificado') + '</b><button type="button" id="apTroca">alterar</button></div>',
+      topoPend = apH + CAB_HIST + juntarHist([]).map(linhaHist).join('');
+    setTimeout(() => { const b = document.getElementById('apTroca'); if (b) b.onclick = () => aparPedir(true); }, 0);
     if (navigator.onLine === false) { lista.innerHTML = topoPend + '<div class="msg">Sem internet: o histórico de todos aparece quando tiver sinal.</div>'; return; }
     lista.innerHTML = topoPend + '<div class="msg">Buscando…</div>';
     enviarConsultas();
     api({ acao: 'historico' }).then(txt => {
       const r = JSON.parse(txt); if (!r.ok) throw new Error(r.erro || 'erro');
       const its = juntarHist(r.itens || []);
-      lista.innerHTML = its.length ? CAB_HIST + its.map(linhaHist).join('') : '<div class="msg">Nenhuma consulta ainda.</div>';
+      lista.innerHTML = apH + (its.length ? CAB_HIST + its.map(linhaHist).join('') : '<div class="msg">Nenhuma consulta ainda.</div>');
+      const b = document.getElementById('apTroca'); if (b) b.onclick = () => aparPedir(true);
     }).catch(e => { lista.innerHTML = topoPend + '<div class="msg erro">Não consegui buscar o histórico. ' + esc(e.message || e) + '</div>'; });
   }
   $('btnHist').addEventListener('click', abrirHist);
@@ -1116,7 +1153,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '24';
+  const APP_VERSAO = '25';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
