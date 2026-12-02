@@ -153,7 +153,7 @@
         <button type="button" class="foto-topo" id="foto" aria-label="Foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
       </div>
       <div class="campo-busca">
-        <input id="termo" inputmode="none" placeholder="Nº do brinco. Ex.: 11491" autocomplete="off" autocorrect="off" spellcheck="false">
+        <input id="termo" inputmode="none" style="caret-color:var(--verde)" placeholder="Nº do brinco. Ex.: 11491" autocomplete="off" autocorrect="off" spellcheck="false">
         <input type="file" id="fotoCamera" accept="image/*" capture="environment" hidden>
         <input type="file" id="fotoGaleria" accept="image/*" hidden>
         <div class="acoes-campo">
@@ -215,7 +215,7 @@
     const b = ev.target.closest('[data-modo]'); if (!b) return;
     marcarModo(b.dataset.modo); mostrarTeclado();
   });
-  function mostrarTeclado() { teclado.classList.remove('oculto'); }
+  function mostrarTeclado() { teclado.classList.remove('oculto'); setTimeout(() => { try { termoEl.focus({ preventScroll: true }); } catch (e) {} }, 0); }
   function usarLetras(sim) {
     gradeLetras.classList.toggle('oculto', !sim);
     gradeNum.classList.toggle('oculto', sim);
@@ -246,6 +246,11 @@
     novo = false;
     termoEl.scrollLeft = termoEl.scrollWidth;
   });
+  /* o tracinho piscando fica sempre no campo enquanto usa o teclado do app (o teclado do aparelho não abre: inputmode="none") */
+  const cursorNoFim = () => { try { termoEl.focus({ preventScroll: true }); const n = termoEl.value.length; termoEl.setSelectionRange(n, n); termoEl.scrollLeft = termoEl.scrollWidth; } catch (e) {} };
+  ['pointerdown', 'mousedown'].forEach(ev => teclado.addEventListener(ev, e => { if (e.target.closest('button')) e.preventDefault(); }));   // tocar na tecla não tira o foco do campo
+  teclado.addEventListener('click', () => setTimeout(cursorNoFim, 0));
+  termoEl.addEventListener('focus', () => setTimeout(() => { const n = termoEl.value.length; try { termoEl.setSelectionRange(n, n); } catch (e) {} }, 0));
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -1153,7 +1158,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '25';
+  const APP_VERSAO = '26';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
