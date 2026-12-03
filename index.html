@@ -61,6 +61,21 @@
   .ap-ok:disabled { opacity:.45; }
   .ap-erro { color:#c62828; font-size:13px; font-weight:700; margin-top:8px; min-height:16px; }
   .hist-ap { padding:6px 14px; font-size:13px; color:var(--cinza); border-bottom:1px solid var(--borda); }
+  .ap-usu { max-width:560px; position:relative; max-height:calc(100dvh - 32px); overflow:auto; }
+  .ap-x { position:absolute; right:12px; top:12px; width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:9px; background:#d32f2f; color:#fff; font-weight:900; font-size:17px; }
+  .uFiltros { display:flex; flex-direction:column; gap:5px; margin:8px 0 6px; } .uFLin { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:6px; } .uFLin>span { font-size:11px; font-weight:800; color:var(--cinza); text-transform:uppercase; }
+  .uFCampo { display:flex; justify-content:space-between; align-items:center; width:100%; min-height:34px; padding:4px 10px; font-size:14px; font-weight:600; background:#fff; color:#333; border:1.5px solid var(--borda); border-radius:10px; text-align:left; }
+  .uLstCx { position:fixed; z-index:10001; background:#fff; border:1.5px solid var(--borda); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:8px; max-width:calc(100vw - 16px); max-height:60vh; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  .uLstMt { display:flex; gap:6px; } .uLstMt button { padding:4px 8px; font-size:12px; border:0; color:#fff; border-radius:7px; font-weight:700; } .uLstMt .on { background:#1f8f4e; } .uLstMt .off { background:#c62828; }
+  .uLstOps { display:flex; flex-direction:column; gap:2px; } .uLstOps button { display:flex; align-items:center; gap:8px; border:0; border-radius:8px; padding:7px 8px; text-align:left; font-size:14px; background:#fff; color:#333; }
+  .uLstOps button.sel { background:#eef5e6; } .uLstOps .ck { width:20px; height:20px; flex:none; border:2px solid #9aa4ab; border-radius:5px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:#fff; } .uLstOps button.sel .ck { background:#1f8f4e; border-color:#1f8f4e; }
+  .uLstBusca { min-height:38px; padding:6px 10px; font-size:16px; border:1.5px solid var(--borda); border-radius:8px; }
+  .uEdBt { display:inline-flex; width:auto !important; padding:6px 16px; font-size:14px; font-weight:800; border-radius:10px; border:0; margin:2px 0 8px; } .uEdBt.amarelo { background:#f2b705; color:#222; } .uEdBt.verde { background:#1f8f4e; color:#fff; }
+  .uTbox { overflow-x:auto; } .tUsu { width:100%; border-collapse:collapse; font-size:15px; } .tUsu th { font-size:10px; line-height:1.15; padding:6px 3px; color:var(--cinza); border-bottom:3px solid #dfe5ea; vertical-align:bottom; text-align:left; cursor:pointer; text-transform:uppercase; }
+  .tUsu th .sa { display:block; font-size:9px; color:#9aa4ab; } .tUsu th.ord .sa { color:var(--verde); } .tUsu th.c, .tUsu td.c { text-align:center; } .tUsu td { padding:7px 3px; border-bottom:1px solid #e6ebef; vertical-align:middle; }
+  .tUsu td.uNome { cursor:pointer; } .tUsu td.uNome b { display:block; } .tUsu td.uNome small { display:block; color:var(--cinza); font-size:12px; }
+  .uOn { color:#1f8f4e; font-weight:800; } .uOff { color:#c62828; font-weight:800; } .uCk { width:30px; height:30px; border-radius:7px; border:2px solid #9aa4ab; background:#fff; font-weight:800; font-size:16px; padding:0; } .uCk.on { background:#1f8f4e; border-color:#1f8f4e; color:#fff; } .uCk.off { color:#c62828; border-color:#e0a3a3; }
+  .uNota { font-size:12px; color:var(--cinza); margin:8px 0 0 !important; }
   .ap-item { border:1.5px solid var(--borda); background:#fff; border-radius:10px; padding:8px 12px; margin:6px 0; font-size:15px; }
   .ap-nome { display:block; width:100%; text-align:left; border:0; background:none; padding:2px 0; font-size:15px; color:inherit; }
   .ap-nome u { color:var(--verde); font-weight:800; font-size:13px; }
@@ -1126,22 +1141,52 @@ html body button.gBtV,html body button.gBtC{font-size:10.5px!important;padding:4
   }
   setTimeout(aparSincronizar, 1500);
   /* administrador: lista de todos os aparelhos para alterar qualquer um */
+  /* v33: Usuários no padrão do app Funcionários: filtros (Nome, Tipo), tabela e ✏️ Editar com quadrados */
+  const UL = { noms: null, tipos: null, ed: false, ord: { k: 'nome', d: 1 } };
+  function ulAbrir(alvo, ops, sel, muda) { const ja = document.querySelector('.uLstCx'); if (ja) { const mesmo = ja._alvo === alvo; ja.remove(); if (mesmo) return; }
+    const cx = document.createElement('div'); cx.className = 'uLstCx'; cx._alvo = alvo; let busca = ''; const nrm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const pinta = () => { cx.innerHTML = (ops.length > 1 ? '<div class="uLstMt"><button type="button" class="on" data-l="t">Marcar todos</button><button type="button" class="off" data-l="n">Desmarcar todos</button></div>' : '') + (ops.length > 6 ? '<input type="text" class="uLstBusca" placeholder="Procurar" value="' + esc(busca) + '">' : '')
+      + '<div class="uLstOps">' + ops.filter(o => !busca || nrm(o[1]).includes(nrm(busca))).map(o => '<button type="button" data-l="o" data-v="' + esc(o[0]) + '" class="' + (sel.has(o[0]) ? 'sel' : '') + '"><span class="ck">' + (sel.has(o[0]) ? '✓' : '') + '</span>' + esc(o[1]) + '</button>').join('') + '</div>';
+      const i = cx.querySelector('.uLstBusca'); if (i) i.oninput = () => { busca = i.value; pinta(); const j = cx.querySelector('.uLstBusca'); j.focus(); }; };
+    pinta(); document.body.appendChild(cx); const r = alvo.getBoundingClientRect(), hc = cx.offsetHeight, emb = innerHeight - r.bottom;
+    cx.style.minWidth = r.width + 'px'; cx.style.left = Math.max(8, Math.min(r.left, innerWidth - cx.offsetWidth - 8)) + 'px'; cx.style.top = (emb < hc + 8 && r.top > hc + 8 ? r.top - hc - 2 : r.bottom + 2) + 'px';
+    cx.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-l]'); if (!b) return; const k = b.dataset.l; if (k === 't') ops.forEach(o => sel.add(o[0])); else if (k === 'n') sel.clear(); else { const v = b.dataset.v; sel.has(v) ? sel.delete(v) : sel.add(v); } pinta(); muda(sel); });
+    setTimeout(() => { const fora = e => { if (cx.contains(e.target) || alvo.contains(e.target)) return; cx.remove(); document.removeEventListener('click', fora, true); }; document.addEventListener('click', fora, true); }, 0); }
   function aparLista() {
     if (document.getElementById('apFundo')) return;
     const f = document.createElement('div'); f.id = 'apFundo'; f.className = 'ap-fundo';
-    f.innerHTML = '<div class="ap-caixa" role="dialog"><h2>Aparelhos</h2><p>Toque no nome para alterar o nome ou o tipo e escolha se o aparelho vê no histórico só as próprias consultas ou as de todos.</p><div id="apLst"><div class="msg">Buscando…</div></div><button type="button" class="ap-ok" id="apCanc" style="background:#fff;color:#333;border:1.5px solid var(--borda);margin-top:10px">Fechar</button></div>';
-    document.body.appendChild(f); f.querySelector('#apCanc').onclick = () => f.remove();
+    f.innerHTML = '<div class="ap-caixa ap-usu" role="dialog"><button type="button" class="ap-x" id="apCanc">✕</button><h2>👤 Usuários</h2><div id="apLst"><div class="msg">Buscando…</div></div></div>';
+    document.body.appendChild(f); const fechar = () => { f.remove(); const l = document.querySelector('.uLstCx'); if (l) l.remove(); }; f.querySelector('#apCanc').onclick = fechar;
     api({ acao: 'aparelhos', id: aparId() }).then(t => { const r = JSON.parse(t); if (!r.ok) throw new Error(r.erro || 'erro'); apAdmin = !!r.admin;
-      const L = Object.keys(r.ap || {}).map(k => Object.assign({ id: k }, r.ap[k])).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+      const L = Object.keys(r.ap || {}).map(k => Object.assign({ id: k }, r.ap[k]));
       const box = f.querySelector('#apLst');
-      const desenha = () => { box.innerHTML = L.length ? L.map(x => '<div class="ap-item"><button type="button" class="ap-nome" data-id="' + esc(x.id) + '"><b>' + esc(x.nome) + '</b> <span>(' + esc(x.tipo || '-') + ')</span>' + (x.id === aparId() ? ' <i>· este aparelho</i>' : '') + (x.admin ? ' <i>· administrador</i>' : '') + ' <u>alterar</u></button>'
-          + (x.admin ? '<div class="ap-perm">Histórico: vê de todos</div>' : '<div class="ap-perm">Histórico: <button type="button" data-p="0" data-pid="' + esc(x.id) + '"' + (x.todos ? '' : ' class="on"') + '>Só os próprios</button><button type="button" data-p="1" data-pid="' + esc(x.id) + '"' + (x.todos ? ' class="on"' : '') + '>Todos</button></div>') + '</div>').join('') : '<div class="msg">Nenhum aparelho cadastrado.</div>';
-        box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.id); f.remove(); aparPedir(true, x); });
-        box.querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.pid), on = b.dataset.p === '1'; if (!!x.todos === on) return;
-          box.querySelectorAll('[data-pid]').forEach(y => y.disabled = true);
-          api({ acao: 'vertodos', id: x.id, editor: aparId(), on: on ? '1' : '0' }).then(t => { const r = JSON.parse(t); if (!r.ok) throw new Error(r.erro || 'erro'); x.todos = on; desenha(); })
-            .catch(e => { desenha(); box.insertAdjacentHTML('afterbegin', '<div class="msg erro">Não foi possível salvar. ' + esc(e.message || e) + '</div>'); }); });
+      const nOps = () => L.slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || '')).map(x => [x.id, (x.nome || '') + ' · ' + (x.tipo || '')]);
+      const tOps = () => [...new Set(L.map(x => x.tipo || 'Sem tipo'))].sort().map(x => [x, x]);
+      const txt = (s, ops) => !s ? 'Todos' : s.size === 1 ? esc((ops.find(o => s.has(o[0])) || ['', ''])[1]) : s.size + ' marcados';
+      const desenha = () => { const o = UL.ord, ed = UL.ed;
+        const V = L.filter(x => (!UL.noms || UL.noms.has(x.id)) && (!UL.tipos || UL.tipos.has(x.tipo || 'Sem tipo')));
+        const val = x => o.k === 'nome' ? String(x.nome || '').toLowerCase() : o.k === 'todos' ? (x.admin || x.todos ? 1 : 0) : (x.admin ? 1 : 0);
+        V.sort((a, b) => { const p = val(a), q = val(b); return (p < q ? -1 : p > q ? 1 : 0) * o.d || String(a.nome || '').localeCompare(String(b.nome || '')); });
+        const th = (k, t, c) => '<th class="' + (c || '') + (o.k === k ? ' ord' : '') + '" data-uo="' + k + '"><span class="sa">' + (o.k === k ? (o.d > 0 ? '▲' : '▼') : '⇅') + '</span>' + t + '</th>';
+        const cel = (x, on, k, fixo) => ed && !fixo ? '<td class="c"><button type="button" class="uCk ' + (on ? 'on' : 'off') + '" data-ue="' + k + '" data-d="' + esc(x.id) + '">' + (on ? '✓' : '✕') + '</button></td>' : '<td class="c">' + (on ? '<span class="uOn">✓</span>' : '<span class="uOff">✕</span>') + '</td>';
+        box.innerHTML = '<div class="uFiltros"><div class="uFLin"><span>Nome</span><button type="button" class="uFCampo" data-uf="nome"><span>' + txt(UL.noms, nOps()) + '</span><span>▾</span></button></div>'
+          + '<div class="uFLin"><span>Tipo de aparelho</span><button type="button" class="uFCampo" data-uf="tipo"><span>' + txt(UL.tipos, tOps()) + '</span><span>▾</span></button></div></div>'
+          + (ed ? '<button type="button" class="uEdBt verde" data-uf="ed">🔒 Concluir edição</button>' : '<button type="button" class="uEdBt amarelo" data-uf="ed">✏️ Editar</button>')
+          + (V.length ? '<div class="uTbox"><table class="tUsu"><thead><tr>' + th('nome', 'Usuário') + th('todos', '📋<br>Histórico de todos', 'c') + th('admin', '⭐<br>Administrador', 'c') + '</tr></thead><tbody>'
+            + V.map(x => '<tr><td class="uNome" data-id="' + esc(x.id) + '"><b>' + esc(x.nome) + '</b><small>' + esc(x.tipo || '-') + (x.id === aparId() ? ' · este' : '') + '</small></td>' + cel(x, !!(x.admin || x.todos), 'todos', !!x.admin) + cel(x, !!x.admin, 'admin', true) + '</tr>').join('') + '</tbody></table></div>'
+            : '<div class="msg">' + (L.length ? 'Nenhum aparelho com esses filtros.' : 'Nenhum aparelho.') + '</div>')
+          + '<p class="uNota">' + (ed ? 'Toque nos quadrados: verde = vê no histórico as consultas de todos; vermelho = só as próprias. Toque no nome para alterar o nome ou o tipo.' : 'Toque em ✏️ Editar para marcar na tabela, ou no nome para alterar o nome ou o tipo do aparelho. O administrador sempre vê o histórico de todos.') + '</p>';
       };
+      box.addEventListener('click', e => {
+        const fl = e.target.closest('[data-uf]'); if (fl) { const k = fl.dataset.uf; if (k === 'ed') { UL.ed = !UL.ed; desenha(); return; }
+          const ops = k === 'nome' ? nOps() : tOps(), cur = k === 'nome' ? UL.noms : UL.tipos;
+          ulAbrir(fl, ops, new Set(cur || ops.map(x => x[0])), s => { const v = s.size === ops.length ? null : new Set(s); if (k === 'nome') UL.noms = v; else UL.tipos = v; const l = document.querySelector('.uLstCx'); desenha(); const nb = box.querySelector('[data-uf="' + k + '"]'); if (l && nb) l._alvo = nb; }); return; }
+        const oh = e.target.closest('[data-uo]'); if (oh) { const k = oh.dataset.uo; UL.ord = { k, d: UL.ord.k === k ? -UL.ord.d : (k === 'nome' ? 1 : -1) }; desenha(); return; }
+        const nm = e.target.closest('[data-id]'); if (nm) { const x = L.find(y => y.id === nm.dataset.id); fechar(); aparPedir(true, x); return; }
+        const ck = e.target.closest('[data-ue]'); if (ck) { const x = L.find(y => y.id === ck.dataset.d), on = !x.todos; ck.disabled = true;
+          api({ acao: 'vertodos', id: x.id, editor: aparId(), on: on ? '1' : '0' }).then(t => { const r = JSON.parse(t); if (!r.ok) throw new Error(r.erro || 'erro'); x.todos = on; desenha(); })
+            .catch(er => { desenha(); box.insertAdjacentHTML('afterbegin', '<div class="msg erro">Não foi possível salvar. ' + esc(er.message || er) + '</div>'); }); }
+      });
       desenha();
     }).catch(e => { f.querySelector('#apLst').innerHTML = '<div class="msg erro">Não foi possível buscar os aparelhos. ' + esc(e.message || e) + '</div>'; });
   }
@@ -1238,7 +1283,7 @@ html body button.gBtV,html body button.gBtC{font-size:10.5px!important;padding:4
   setInterval(() => { if (document.visibilityState === 'visible') atualizar(false, true); }, 5 * 60000);
 
   // ---- atualização automática do app (troque APP_VERSAO e versao.json a cada mudança) ----
-  const APP_VERSAO = '32';
+  const APP_VERSAO = '33';
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const checar = () => reg.update().catch(() => {});
